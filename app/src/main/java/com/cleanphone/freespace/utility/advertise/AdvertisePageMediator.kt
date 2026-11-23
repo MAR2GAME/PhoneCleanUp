@@ -214,6 +214,10 @@ object AdvertisePageMediator {
             )
             var handedOff = false
             try {
+                // Match the SDK wrapper's lifecycle handoff. API 29+ can invoke
+                // onPostResume before Lifecycle has published RESUMED.
+                owner.lifecycle.withResumed { }
+                currentCoroutineContext().ensureActive()
                 launchAdActivityRequest(
                     scope = this,
                     lifecycle = owner.lifecycle,
