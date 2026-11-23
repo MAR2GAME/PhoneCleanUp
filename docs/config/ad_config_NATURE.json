@@ -6,7 +6,7 @@
   "priceMultiplier": 1.0,
   "priceOffset": 0.0,
   "showMaxTime": 10000,
-  "showMinTime": 0,
+  "showMinTime": 500,
   "isOpen": true,
   "isRisk": false,
   "showMod": "MODE_555",

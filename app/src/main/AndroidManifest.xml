@@ -53,6 +53,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.PhoneCleanUp"
         tools:replace="android:allowBackup,android:networkSecurityConfig">
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/nlogo" />
+
         <activity
             android:name=".ui.UninstallActivity"
             android:exported="false"

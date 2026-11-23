@@ -9,5 +9,4 @@
     <item name="notification_files" type="drawable">@mipmap/ic_file_push</item>
     <item name="notification_videos" type="drawable">@mipmap/ic_app</item>
     <item name="notification_recovered" type="drawable">@mipmap/ic_battery</item>
-    <item name="nlogo" type="drawable">@mipmap/ic_launcher</item>
 </resources>
