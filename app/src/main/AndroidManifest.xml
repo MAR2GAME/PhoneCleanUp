@@ -232,6 +232,10 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name="com.mar2sdk.core.notify.common.CommonService"
+            tools:node="merge" />
+
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${advAdmobAppId}"

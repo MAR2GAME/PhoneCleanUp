@@ -342,11 +342,11 @@ class MainActivity : BaseViewActivity<ActivityMainBinding> (){
     }
 
     private fun ensurePersistentNotificationRunning() {
-        if (checkNotificationPermission(this)){
+        if (checkNotificationPermission(this)) {
             com.mar2sdk.core.notify.NotificationUtil.startFGS()
         }
-
     }
+
     override fun onPause() {
         super.onPause()
         appUpdateHelper.clearCurrentActivity()
