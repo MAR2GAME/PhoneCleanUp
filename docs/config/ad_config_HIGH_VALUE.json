@@ -39,7 +39,7 @@
       "rate": 1,
       "1HMax": 50,
       "24HMax": 50,
-      "interval": 30,
+      "interval": 5,
       "format": "OPEN",
       "fromRoutes": [
         "*"
