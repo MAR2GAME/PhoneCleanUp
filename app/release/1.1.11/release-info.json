@@ -1,0 +1,17 @@
+{
+    "applicationId":  "com.cleanphone.freespace.utility",
+    "versionName":  "1.1.11",
+    "versionCode":  11,
+    "minSdk":  29,
+    "targetSdk":  36,
+    "abi":  [
+                "arm64-v8a"
+            ],
+    "sizeBytes":  47791575,
+    "sha256":  "F9E98E543711FA05B1A8251FD8E83C2994A437F69B5D01C1A9EE6151818C8A9F",
+    "certificateSha256":  "4B:1E:0E:B3:2C:B0:AC:AD:47:42:55:4B:13:64:3F:5E:0F:D3:DE:98:BB:67:22:3D:7A:B2:A3:77:A9:5C:3B:E6",
+    "signatureVerified":  true,
+    "androidCliBasicValidated":  true,
+    "builtFromCommit":  "4a8e89e697d41ea6e54eb45288d0e548fc49d897",
+    "buildTime":  "2026-12-01T10:35:59.8487939+08:00"
+}
