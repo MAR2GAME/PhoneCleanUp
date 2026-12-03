@@ -35,3 +35,8 @@ app/remote_config_*_unwrapped.json
 /*-current.png
 /phonecleanup.png
 /phonecleanup.xml
+
+# Android build artifacts
+*.aab
+*.apk
+*.apks
