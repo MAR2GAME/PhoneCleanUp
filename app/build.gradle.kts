@@ -38,8 +38,8 @@ android {
         applicationId = "com.cleanphone.freespace.utility"
         minSdk = 29
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.1.11"
+        versionCode = 8
+        versionName = "1.1.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {
