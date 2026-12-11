@@ -85,7 +85,6 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
     private var isShowingLaunchOpenAd = false
     private var isWaitingForNotificationPermission = false
     private var isShowingSplashConsent = false
-    private var explicitEntry = false
 
     private var scene: String = ""
 
@@ -100,7 +99,6 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
     override fun initializeActivity() {
         CommercialNotificationRouter.normalizeIntent(intent)
         super.initializeActivity()
-        explicitEntry = AdvertisePageMediator.onExplicitEntry(this, intent)
         startElapsedRealtime = SystemClock.elapsedRealtime()
         setupBackPressHandler()
         initFirstLaunchTracking()
@@ -116,7 +114,6 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
         super.onNewIntent(intent)
         setIntent(intent)
         CommercialNotificationRouter.normalizeIntent(intent)
-        explicitEntry = AdvertisePageMediator.onExplicitEntry(this, intent) || explicitEntry
     }
 
     private fun startStartupFlow() {
@@ -368,11 +365,6 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
 
     private suspend fun handleLaunchOpenAdStage() {
         if (isFinishing || isDestroyed) return
-        if (explicitEntry) {
-            completeProgressQuickly()
-            continueToNextStep()
-            return
-        }
         finishLaunchOpenAdStage(prepareLaunchOpenAd())
     }
 

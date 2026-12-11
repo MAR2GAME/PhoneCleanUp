@@ -100,7 +100,6 @@ class MainActivity : BaseViewActivity<ActivityMainBinding> (){
     )
     override fun initializeActivity() {
         super.initializeActivity()
-        AdvertisePageMediator.onExplicitEntry(this, intent)
         EventBus.getDefault().register(this)
         appUpdateHelper = AppUpdateHelper(
             context = this.applicationContext,
@@ -340,12 +339,6 @@ class MainActivity : BaseViewActivity<ActivityMainBinding> (){
         // 优先检查即时更新（强制更新）
         appUpdateHelper.onResume(this)
         appUpdateHelper.checkAndStartUpdate(this, AppUpdateType.IMMEDIATE)
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        AdvertisePageMediator.onExplicitEntry(this, intent)
     }
 
     private fun ensurePersistentNotificationRunning() {

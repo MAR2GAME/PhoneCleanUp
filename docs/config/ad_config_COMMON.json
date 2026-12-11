@@ -35,7 +35,7 @@
         "*"
       ]
     },
-    "app_foreground_open": {
+    "foreGroundAdv": {
       "rate": 1,
       "1HMax": 50,
       "24HMax": 50,
