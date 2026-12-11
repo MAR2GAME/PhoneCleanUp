@@ -26,6 +26,7 @@ import androidx.lifecycle.lifecycleScope
 import com.cleanphone.freespace.utility.R
 import com.cleanphone.freespace.utility.adapter.ViewPagerAdapter
 import com.cleanphone.freespace.utility.advertise.AdvertisePageMediator
+import com.mar2sdk.impl.AppOpenAdManager
 import com.cleanphone.freespace.utility.base.activity.BaseViewActivity
 import com.cleanphone.freespace.utility.base.command.REQUEST_CODE_MANAGE_STORAGE
 import com.cleanphone.freespace.utility.base.command.REQUEST_CODE_NOTIFICATION
@@ -123,7 +124,7 @@ class MainActivity : BaseViewActivity<ActivityMainBinding> (){
     fun toScanActivity() {
         if (!hasStoragePermission()) {
             showStoragePermissionDialog(getString(R.string.remove_junk)) {
-                AdvertisePageMediator.suppressNextForegroundOpenAd()
+                AppOpenAdManager.suppressNextForegroundAd()
                 lifecycleScope.launch {
                     delay(200)
                     readyGo(TransparentActivity::class.java)
@@ -367,7 +368,7 @@ class MainActivity : BaseViewActivity<ActivityMainBinding> (){
     fun toLoadActivity(tag:String){
         if (!hasStoragePermission()) {
             showStoragePermissionDialog(tag) {
-                AdvertisePageMediator.suppressNextForegroundOpenAd()
+                AppOpenAdManager.suppressNextForegroundAd()
                 lifecycleScope.launch {
                     delay(200)
                     readyGo(TransparentActivity::class.java)

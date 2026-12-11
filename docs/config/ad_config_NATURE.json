@@ -13,6 +13,12 @@
   "1HMax": 50,
   "24HMax": 50,
   "interval": 0,
+  "playNewAd": [
+    {"enable": true, "from": "desktop", "duration": 0},
+    {"enable": true, "from": "notification", "duration": 0},
+    {"enable": false, "from": "recent", "duration": 0},
+    {"enable": false, "from": "other", "duration": 0}
+  ],
   "autoRate": {
     "enable": false,
     "targets": {
@@ -35,7 +41,7 @@
         "*"
       ]
     },
-    "foreGroundAdv": {
+    "app_foreground_open": {
       "rate": 1,
       "1HMax": 50,
       "24HMax": 50,

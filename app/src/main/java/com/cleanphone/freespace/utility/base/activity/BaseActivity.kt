@@ -1,17 +1,33 @@
 package com.cleanphone.freespace.utility.base.activity
 
-import android.content.Context
 import android.os.Bundle
-import com.cleanphone.freespace.utility.advertise.AdvertisePageMediator
 import com.cleanphone.freespace.utility.advertise.AdvertiseUserAttributes
 import com.cleanphone.freespace.utility.base.command.checkNotificationPermission
 import com.cleanphone.freespace.utility.base.command.hasStoragePermission
 import com.cleanphone.freespace.utility.utils.ActivityManagerUtils
 import com.cleanphone.freespace.utility.view.ProgressDialog
+import com.mar2sdk.impl.AppOpenAdManager
 
 
 open class BaseActivity : com.mar2sdk.impl.BaseActivity() {
 
+    protected open val allowsForegroundOpenAd: Boolean = true
+    private var foregroundHostResumed = false
+    internal var pendingScreenAdRequests = 0
+        set(value) {
+            field = value
+            if (foregroundHostResumed) reportForegroundHostState()
+        }
+
+    private fun reportForegroundHostState() {
+        AppOpenAdManager.updateHostState(
+            activity = this,
+            isResumed = foregroundHostResumed,
+            currentRoute = javaClass.name,
+            pageAllowsAd = allowsForegroundOpenAd,
+            operationPending = pendingScreenAdRequests > 0,
+        )
+    }
 
     var progressDialog: ProgressDialog? = null
 
@@ -33,11 +49,13 @@ open class BaseActivity : com.mar2sdk.impl.BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        AdvertisePageMediator.updateForegroundHostState(this, isResumed = true)
+        foregroundHostResumed = true
+        reportForegroundHostState()
     }
 
     override fun onPause() {
-        AdvertisePageMediator.updateForegroundHostState(this, isResumed = false)
+        foregroundHostResumed = false
+        reportForegroundHostState()
         super.onPause()
     }
 

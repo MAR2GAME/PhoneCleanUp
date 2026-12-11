@@ -3,19 +3,17 @@ package com.cleanphone.freespace.utility.advertise
 import android.app.Activity
 import android.content.Context
 import android.util.Log
-import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import com.cleanphone.freespace.utility.R
+import com.cleanphone.freespace.utility.base.activity.BaseActivity
 import com.cleanphone.freespace.utility.ui.SplashActivity
 import com.cleanphone.freespace.utility.utils.SdkInitUtils
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.UserMessagingPlatform
-import com.mar2sdk.core.AppStatus
 import com.mar2sdk.core.Core
 import com.mar2sdk.core.ad.AdConfig
 import com.mar2sdk.core.ad.AdLoader
@@ -26,6 +24,7 @@ import com.mar2sdk.core.ad.status.AdFormat
 import com.mar2sdk.core.log.LogAdParam
 import com.mar2sdk.core.log.LogUtil
 import com.mar2sdk.impl.AdActivity
+import com.mar2sdk.impl.AppOpenAdManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -33,8 +32,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 
 enum class LaunchAdsPreloadResult {
@@ -47,23 +46,6 @@ enum class LaunchAdsPreloadResult {
 object AdvertisePageMediator {
     private const val TAG = "AdvertisePageMediator"
     private const val SDK_INITIALIZATION_WAIT_TIMEOUT_MS = 8_000L
-    private val foregroundOpportunity = ForegroundAdOpportunity()
-    private var foregroundHost: WeakReference<Activity>? = null
-    private var foregroundHostResumed = false
-    private var processObserverRegistered = false
-    private var foregroundRequest: Job? = null
-    private var fullScreenRequestCount = 0
-
-    private val processObserver = object : DefaultLifecycleObserver {
-        override fun onStart(owner: LifecycleOwner) {
-            foregroundOpportunity.onForeground(AppStatus.isShowingAd || fullScreenRequestCount > 0)
-            tryShowForegroundAd()
-        }
-
-        override fun onStop(owner: LifecycleOwner) {
-            foregroundOpportunity.onBackground(AppStatus.isShowingAd || fullScreenRequestCount > 0)
-        }
-    }
 
     fun initSplashConsent(
         activity: Activity,
@@ -212,7 +194,9 @@ object AdvertisePageMediator {
                 adPlatform = AdConfig.defaultPlatform,
                 trigger = trigger,
             )
-            var handedOff = false
+            val host = activity as? BaseActivity
+            var requestCompleted = false
+            if (host != null) host.pendingScreenAdRequests++
             try {
                 // Match the SDK wrapper's lifecycle handoff. API 29+ can invoke
                 // onPostResume before Lifecycle has published RESUMED.
@@ -226,56 +210,19 @@ object AdvertisePageMediator {
                             owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
                     },
                     launchAd = { AdActivity.showAd(activity, context) },
-                    onLaunched = {
-                        handedOff = true
-                        fullScreenRequestCount++
-                        onLaunched()
-                    },
-                    onClosed = onClosed,
+                    onLaunched = onLaunched,
+                    onClosed = { requestCompleted = true },
                 ).join()
             } finally {
-                if (handedOff) fullScreenRequestCount--
+                if (host != null) host.pendingScreenAdRequests--
+            }
+            if (requestCompleted) {
+                if (activity !is SplashActivity) {
+                    AppOpenAdManager.foregroundReplacementPending.first { pending -> !pending }
+                }
+                onClosed()
             }
         }
-    }
-
-    /** Keep the original foreground placement while using the SDK's standard ad page. */
-    fun updateForegroundHostState(activity: Activity, isResumed: Boolean) {
-        if (isResumed) {
-            foregroundHost = WeakReference(activity)
-            foregroundHostResumed = true
-        } else if (foregroundHost?.get() === activity) {
-            foregroundHostResumed = false
-        }
-        if (!processObserverRegistered) {
-            processObserverRegistered = true
-            ProcessLifecycleOwner.get().lifecycle.addObserver(processObserver)
-        }
-        if (isResumed && activity is LifecycleOwner) {
-            activity.lifecycleScope.launch {
-                activity.lifecycle.withResumed { }
-                tryShowForegroundAd()
-            }
-        }
-        tryShowForegroundAd()
-    }
-
-    fun suppressNextForegroundOpenAd() = foregroundOpportunity.suppressNextReturn()
-
-    fun setForegroundOpenAdEnabled(enabled: Boolean) = foregroundOpportunity.setEnabled(enabled)
-
-    private fun tryShowForegroundAd() {
-        val activity = foregroundHost?.get() ?: return
-        val lifecycle = (activity as? LifecycleOwner)?.lifecycle
-        val eligible = foregroundHostResumed && activity !is SplashActivity &&
-            lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true &&
-            !activity.isUnavailable() && !AppStatus.isShowingAd && fullScreenRequestCount == 0 &&
-            foregroundRequest?.isActive != true
-        if (!foregroundOpportunity.take(eligible)) return
-        foregroundRequest = showFullScreenAd(
-            activity, AdAreaKeys.Open.FOREGROUND, AdFormat.OPEN, ScreenAdTrigger.RETURN,
-            onClosed = {},
-        )
     }
 
     fun showFileAccessCancelInterstitial(activity: Activity, onClosed: () -> Unit = {}) {
@@ -388,39 +335,4 @@ internal fun launchAdActivityRequest(
     }
     currentCoroutineContext().ensureActive()
     onClosed()
-}
-
-/** A real return creates one opportunity; cold starts and ad-owned pauses do not. */
-internal class ForegroundAdOpportunity {
-    private var enabled = true
-    private var backgrounded = false
-    private var suppressNext = false
-    private var pending = false
-
-    fun onBackground(isShowingAd: Boolean) {
-        backgrounded = !isShowingAd
-    }
-
-    fun onForeground(isShowingAd: Boolean) {
-        if (!backgrounded) return
-        backgrounded = false
-        pending = enabled && !isShowingAd && !suppressNext
-        suppressNext = false
-    }
-
-    fun suppressNextReturn() {
-        suppressNext = true
-        pending = false
-    }
-
-    fun setEnabled(value: Boolean) {
-        enabled = value
-        if (!value) pending = false
-    }
-
-    fun take(eligible: Boolean): Boolean {
-        if (!enabled || !pending || !eligible) return false
-        pending = false
-        return true
-    }
 }

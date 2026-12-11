@@ -36,6 +36,7 @@ import com.chad.library.adapter.base.viewholder.BaseViewHolder
 import com.cleanphone.freespace.utility.R
 import com.cleanphone.freespace.utility.advertise.AdAreaKeys
 import com.cleanphone.freespace.utility.advertise.AdvertisePageMediator
+import com.mar2sdk.impl.AppOpenAdManager
 import com.cleanphone.freespace.utility.advertise.AdvertisePageMediator.showInterstitial
 import com.cleanphone.freespace.utility.base.activity.BaseActivity
 import com.cleanphone.freespace.utility.base.activity.BaseViewActivity
@@ -254,7 +255,7 @@ class ScanPhoneActivity : BaseViewActivity<ActivityScanPhoneBinding>(){
                 if (hasStoragePermission()) {
                     onGetPermission()
                 }else{
-                    AdvertisePageMediator.suppressNextForegroundOpenAd()
+                    AppOpenAdManager.suppressNextForegroundAd()
                     checkAndRequestPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, {
                         lifecycleScope.launch {
                             delay(200)

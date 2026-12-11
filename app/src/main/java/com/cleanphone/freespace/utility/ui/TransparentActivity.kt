@@ -12,6 +12,7 @@ import com.cleanphone.freespace.utility.base.command.safeClick
 import com.cleanphone.freespace.utility.databinding.ActivityTransparentBinding
 
 class TransparentActivity : BaseViewActivity<ActivityTransparentBinding>() {
+    override val allowsForegroundOpenAd: Boolean = false
 
     override fun initializeActivity() {
         super.initializeActivity()

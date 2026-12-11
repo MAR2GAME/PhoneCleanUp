@@ -34,6 +34,7 @@ import com.cleanphone.freespace.utility.base.config.AppConfig.PARAM_SCENE
 import com.cleanphone.freespace.utility.base.config.AppConfig.PRIVACY_URL
 import com.cleanphone.freespace.utility.base.config.AppConfig.TERMS_URL
 import com.cleanphone.freespace.utility.databinding.ActivitySplashBinding
+import com.cleanphone.freespace.utility.utils.ActivityManagerUtils
 import com.cleanphone.freespace.utility.utils.AppPrefsUtils
 import com.cleanphone.freespace.utility.utils.NotificationBarStore
 import com.cleanphone.freespace.utility.utils.SdkInitUtils
@@ -41,11 +42,14 @@ import com.mar2sdk.core.Core
 import com.mar2sdk.core.ad.ConsentFlow
 import com.mar2sdk.core.common.UserInfo
 import com.mar2sdk.core.log.LogUtil
+import com.mar2sdk.core.notify.NotificationRouteIntent
+import com.mar2sdk.impl.AppOpenAdManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -81,7 +85,8 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
     private var hasStartedConsentInit = false
     private var hasContinuedToNextStep = false
     private var hasReturnedFromBackgroundDuringSplash = false
-    private var foregroundOpenAdDisabledForSplash = false
+    private var awaitingForegroundReplacement = false
+    override val allowsForegroundOpenAd: Boolean get() = awaitingForegroundReplacement
     private var isShowingLaunchOpenAd = false
     private var isWaitingForNotificationPermission = false
     private var isShowingSplashConsent = false
@@ -100,9 +105,9 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
         CommercialNotificationRouter.normalizeIntent(intent)
         super.initializeActivity()
         startElapsedRealtime = SystemClock.elapsedRealtime()
+        if (handleWarmEntry()) return
         setupBackPressHandler()
         initFirstLaunchTracking()
-        suppressForegroundOpenAdDuringSplash()
         setupClickableText()
         startStartupFlow()
         requestPostNotificationsPermissionIfNeeded()
@@ -114,6 +119,43 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
         super.onNewIntent(intent)
         setIntent(intent)
         CommercialNotificationRouter.normalizeIntent(intent)
+        handleWarmEntry()
+    }
+
+    private fun handleWarmEntry(): Boolean {
+        val fromNotification = isNotificationOpen(intent)
+        val fromLauncher = !fromNotification && !intent.hasExtra("Route") &&
+            intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        if (!fromLauncher && !fromNotification) return false
+        if (awaitingForegroundReplacement) return true
+
+        val replacement = AppOpenAdManager.foregroundReplacementPending
+        if (NotificationRouteIntent.isNotification(intent) &&
+            (replacement.value || AppOpenAdManager.shouldDeferNotificationRoute())
+        ) {
+            // This notification can reach the original Splash underneath its cold-start ad.
+            // Keep a resumed host for the SDK and deliver the destination after it releases the ad.
+            awaitingForegroundReplacement = true
+            startupJob?.cancel()
+            lifecycleScope.launch {
+                replacement.first { !it }
+                lifecycle.withResumed { continueToNextStep() }
+            }
+            return true
+        }
+
+        val hasOtherHost = ActivityManagerUtils.activities.any {
+            it !== this && it.taskId == taskId && !it.isFinishing && !it.isDestroyed
+        }
+        if (!hasOtherHost && !hasReturnedFromBackgroundDuringSplash) return false
+        startupJob?.cancel()
+        if (fromLauncher && hasOtherHost) {
+            // Reveal the existing task, so its business Activity can claim the SDK return opportunity.
+            finish()
+        } else {
+            continueToNextStep()
+        }
+        return true
     }
 
     private fun startStartupFlow() {
@@ -139,7 +181,6 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
     private fun continueToNextStep() {
         if (hasContinuedToNextStep || isFinishing || isDestroyed) return
         hasContinuedToNextStep = true
-        restoreForegroundOpenAdIfNeeded()
         determineNavigationPath()
     }
 
@@ -278,13 +319,6 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
             else -> false
         }
     }
-
-    private fun restoreForegroundOpenAdIfNeeded() {
-        if (!foregroundOpenAdDisabledForSplash) return
-        foregroundOpenAdDisabledForSplash = false
-        AdvertisePageMediator.setForegroundOpenAdEnabled(true)
-    }
-
 
     private suspend fun completeProgressQuickly() {
         progressJob?.cancel()
@@ -490,7 +524,6 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
             consentFormFinished?.complete(Unit)
             completeConsentInitialization(false)
             hasReturnedFromBackgroundDuringSplash = true
-            suppressForegroundOpenAdAfterSplashBackground()
         }
     }
 
@@ -576,18 +609,6 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
                 )
             }
         }
-    }
-
-
-    private fun suppressForegroundOpenAdDuringSplash() {
-        foregroundOpenAdDisabledForSplash = true
-        AdvertisePageMediator.setForegroundOpenAdEnabled(false)
-    }
-
-    private fun suppressForegroundOpenAdAfterSplashBackground() {
-        foregroundOpenAdDisabledForSplash = true
-        AdvertisePageMediator.suppressNextForegroundOpenAd()
-        AdvertisePageMediator.setForegroundOpenAdEnabled(false)
     }
 
 
@@ -681,6 +702,7 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
             return
         }
         isWaitingForNotificationPermission = true
+        AppOpenAdManager.suppressNextForegroundAd()
         requestPermissions(
             arrayOf(Manifest.permission.POST_NOTIFICATIONS),
             REQUEST_CODE_POST_NOTIFICATIONS
@@ -704,7 +726,6 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
 
 
     override fun onDestroy() {
-        restoreForegroundOpenAdIfNeeded()
         val duration = (SystemClock.elapsedRealtime() - startElapsedRealtime).coerceAtLeast(0L)
         log("splash_display", mapOf("duration_time" to duration))
         progressJob?.cancel()
@@ -726,6 +747,7 @@ class SplashActivity : BaseViewActivity<ActivitySplashBinding>() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_CODE_POST_NOTIFICATIONS) {
             isWaitingForNotificationPermission = false
+            AppOpenAdManager.completeOriginalOperation()
             val isGranted =
                 grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             val eventName = if (isGranted) "agree_push_permission" else "disagree_push_permission"

@@ -3,7 +3,6 @@ package com.cleanphone.freespace.utility.advertise
 object AdAreaKeys {
     object Open {
         const val OPEN_PAGE = "openPageAdv"
-        const val FOREGROUND = "foreGroundAdv"
     }
 
     object Interstitial {

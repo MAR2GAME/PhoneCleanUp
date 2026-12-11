@@ -13,6 +13,7 @@
   "1HMax": 50,
   "24HMax": 50,
   "interval": 0,
+  "playNewAd": [],
   "autoRate": {
     "enable": false,
     "targets": {
@@ -35,7 +36,7 @@
         "*"
       ]
     },
-    "foreGroundAdv": {
+    "app_foreground_open": {
       "rate": 0,
       "1HMax": 4,
       "24HMax": 20,
