@@ -138,6 +138,7 @@ dependencies {
     implementation(libs.androidx.databinding.runtime)
     implementation(libs.mar2.sdk.core)
     implementation(libs.mar2.sdk.impl)
+    implementation(libs.mar2.sdk.notification)
     debugImplementation(libs.mar2.sdk.debug)
     implementation(libs.app.update)
     implementation(libs.app.update.ktx)

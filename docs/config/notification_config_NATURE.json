@@ -17,7 +17,10 @@
       "delay": 3,
       "count": 0,
       "styles": [
-        1
+        1,
+        2,
+        3,
+        4
       ],
       "interval_batch": 0,
       "interval_item": 6
@@ -27,7 +30,10 @@
       "delay": 3,
       "count": 0,
       "styles": [
-        1
+        1,
+        2,
+        3,
+        4
       ],
       "interval_batch": 0,
       "interval_item": 6
@@ -37,7 +43,10 @@
       "delay": 3,
       "count": 0,
       "styles": [
-        1
+        1,
+        2,
+        3,
+        4
       ],
       "interval_batch": 0,
       "interval_item": 6
@@ -47,7 +56,10 @@
       "delay": 3,
       "count": 1,
       "styles": [
-        1
+        1,
+        2,
+        3,
+        4
       ],
       "interval_batch": 0,
       "interval_item": 6
@@ -57,7 +69,10 @@
       "delay": 3,
       "count": 1,
       "styles": [
-        1
+        1,
+        2,
+        3,
+        4
       ],
       "interval_batch": 0,
       "interval_item": 6
@@ -67,7 +82,10 @@
       "delay": 3,
       "count": 0,
       "styles": [
-        1
+        1,
+        2,
+        3,
+        4
       ],
       "interval_batch": 0,
       "interval_item": 6
@@ -77,7 +95,10 @@
       "delay": 3,
       "count": 0,
       "styles": [
-        1
+        1,
+        2,
+        3,
+        4
       ],
       "interval_batch": 0,
       "interval_item": 6
@@ -87,7 +108,10 @@
       "delay": 3,
       "count": 0,
       "styles": [
-        1
+        1,
+        2,
+        3,
+        4
       ],
       "interval_batch": 0,
       "interval_item": 6
@@ -99,7 +123,10 @@
       "MM": 0,
       "count": 0,
       "styles": [
-        1
+        1,
+        2,
+        3,
+        4
       ]
     },
     "timer-b": {
@@ -107,7 +134,10 @@
       "MM": 0,
       "count": 0,
       "styles": [
-        1
+        1,
+        2,
+        3,
+        4
       ]
     },
     "timer-c": {
@@ -115,7 +145,10 @@
       "MM": 0,
       "count": 0,
       "styles": [
-        1
+        1,
+        2,
+        3,
+        4
       ]
     },
     "timer-d": {
@@ -123,7 +156,10 @@
       "MM": 0,
       "count": 0,
       "styles": [
-        1
+        1,
+        2,
+        3,
+        4
       ]
     }
   },
