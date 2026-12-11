@@ -1,6 +1,8 @@
 package com.cleanphone.freespace.utility.advertise
 
 import android.app.Activity
+import android.app.Application
+import android.content.Intent
 import android.content.Context
 import android.util.Log
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -26,6 +28,9 @@ import com.mar2sdk.core.ad.status.AdFormat
 import com.mar2sdk.core.log.LogAdParam
 import com.mar2sdk.core.log.LogUtil
 import com.mar2sdk.impl.AdActivity
+import com.mar2sdk.impl.AppOpenAdManager
+import com.mar2sdk.impl.AreaKeys
+import com.mar2sdk.core.notify.NotificationRouteIntent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -51,8 +56,36 @@ object AdvertisePageMediator {
     private var foregroundHost: WeakReference<Activity>? = null
     private var foregroundHostResumed = false
     private var processObserverRegistered = false
+    private var activityCallbacksRegistered = false
     private var foregroundRequest: Job? = null
+    private var explicitReturnRequest: Job? = null
     private var fullScreenRequestCount = 0
+    private var explicitReturnPending = false
+    private var explicitReturnPreviousHost: Activity? = null
+    private var explicitReturnWaitForNewHost = false
+    private var explicitReturnGeneration = 0L
+    private val fullscreenAdActivities = linkedSetOf<Activity>()
+
+    private val activityCallbacks = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityCreated(activity: Activity, savedInstanceState: android.os.Bundle?) = Unit
+
+        override fun onActivityDestroyed(activity: Activity) {
+            fullscreenAdActivities -= activity
+            tryShowForegroundAd()
+        }
+
+        override fun onActivityPostCreated(activity: Activity, savedInstanceState: android.os.Bundle?) {
+            if (!activity.isFullscreenAd()) return
+            fullscreenAdActivities += activity
+            if (explicitReturnPending) activity.finish()
+        }
+
+        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivityStopped(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: android.os.Bundle) = Unit
+    }
 
     private val processObserver = object : DefaultLifecycleObserver {
         override fun onStart(owner: LifecycleOwner) {
@@ -241,6 +274,7 @@ object AdvertisePageMediator {
 
     /** Keep the original foreground placement while using the SDK's standard ad page. */
     fun updateForegroundHostState(activity: Activity, isResumed: Boolean) {
+        ensureActivityCallbacksRegistered(activity.application)
         if (isResumed) {
             foregroundHost = WeakReference(activity)
             foregroundHostResumed = true
@@ -260,7 +294,39 @@ object AdvertisePageMediator {
         tryShowForegroundAd()
     }
 
-    fun suppressNextForegroundOpenAd() = foregroundOpportunity.suppressNextReturn()
+    /**
+     * Marks a notification, launcher, or shortcut delivery as an explicit return.
+     * Any fullscreen ad currently covering the task is closed before the return ad
+     * is requested on the first resumed host page.
+     */
+    fun onExplicitEntry(activity: Activity, intent: Intent?): Boolean {
+        if (!intent.isExplicitEntry()) return false
+        ensureActivityCallbacksRegistered(activity.application)
+        explicitReturnGeneration++
+        explicitReturnPreviousHost = foregroundHost?.get()
+        explicitReturnWaitForNewHost = activity is SplashActivity && explicitReturnPreviousHost != null
+        explicitReturnPending = true
+        explicitReturnRequest?.cancel()
+        explicitReturnRequest = null
+        foregroundRequest?.cancel()
+        foregroundRequest = null
+        foregroundOpportunity.suppressNextReturn()
+        AppOpenAdManager.suppressNextForegroundAd()
+        fullscreenAdActivities.toList().forEach { ad ->
+            if (!ad.isFinishing && !ad.isDestroyed) ad.finish()
+        }
+        tryShowForegroundAd()
+        return true
+    }
+
+    fun suppressNextForegroundOpenAd() {
+        foregroundOpportunity.suppressNextReturn()
+        AppOpenAdManager.suppressNextForegroundAd()
+    }
+
+    fun isForegroundAdOperationPending(): Boolean =
+        explicitReturnPending || AppStatus.isShowingAd || fullScreenRequestCount > 0 ||
+            foregroundRequest?.isActive == true || explicitReturnRequest?.isActive == true
 
     fun setForegroundOpenAdEnabled(enabled: Boolean) = foregroundOpportunity.setEnabled(enabled)
 
@@ -269,13 +335,65 @@ object AdvertisePageMediator {
         val lifecycle = (activity as? LifecycleOwner)?.lifecycle
         val eligible = foregroundHostResumed && activity !is SplashActivity &&
             lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true &&
-            !activity.isUnavailable() && !AppStatus.isShowingAd && fullScreenRequestCount == 0 &&
-            foregroundRequest?.isActive != true
-        if (!foregroundOpportunity.take(eligible)) return
-        foregroundRequest = showFullScreenAd(
-            activity, AdAreaKeys.Open.FOREGROUND, AdFormat.OPEN, ScreenAdTrigger.RETURN,
-            onClosed = {},
-        )
+            !activity.isUnavailable() && fullScreenRequestCount == 0 &&
+            (!explicitReturnWaitForNewHost || activity !== explicitReturnPreviousHost) &&
+            foregroundRequest?.isActive != true && explicitReturnRequest?.isActive != true
+        if (explicitReturnPending) {
+            if (!eligible || explicitReturnRequest?.isActive == true) return
+            val requestGeneration = explicitReturnGeneration
+            explicitReturnRequest = activity.lifecycleScope.launch(Dispatchers.Main.immediate) {
+                try {
+                    val ready = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                        waitForFullscreenAdsToClose()
+                        true
+                    } == true
+                    currentCoroutineContext().ensureActive()
+                    if (!ready || activity.isUnavailable() || !isEligibleHost(activity)) return@launch
+                    val format = AdConfig.adUnits[AreaKeys.KEY_APP_FOREGROUND_OPEN]?.format
+                    if (format != AdFormat.OPEN && format != AdFormat.OPEN_INTER) return@launch
+                    explicitReturnPending = false
+                    showFullScreenAd(
+                        activity,
+                        AreaKeys.KEY_APP_FOREGROUND_OPEN,
+                        format,
+                        ScreenAdTrigger.RETURN,
+                        onClosed = {},
+                    ).join()
+                } finally {
+                    if (explicitReturnGeneration == requestGeneration) {
+                        explicitReturnPending = false
+                        explicitReturnWaitForNewHost = false
+                        explicitReturnPreviousHost = null
+                        explicitReturnRequest = null
+                        AppOpenAdManager.completeOriginalOperation()
+                    }
+                }
+            }
+            return
+        }
+        // Normal lifecycle returns are handled by the SDK AppOpenAdManager.
+    }
+
+    private suspend fun waitForFullscreenAdsToClose() {
+        while (AppStatus.isShowingAd || fullscreenAdActivities.isNotEmpty() || fullScreenRequestCount > 0) {
+            kotlinx.coroutines.delay(50L)
+            currentCoroutineContext().ensureActive()
+        }
+    }
+
+    private fun isEligibleHost(activity: Activity): Boolean {
+        val lifecycle = (activity as? LifecycleOwner)?.lifecycle
+        return foregroundHost?.get() === activity && foregroundHostResumed &&
+            activity !is SplashActivity && !activity.isUnavailable() &&
+            (!explicitReturnWaitForNewHost || activity !== explicitReturnPreviousHost) &&
+            lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true &&
+            !AppStatus.isShowingAd && fullscreenAdActivities.isEmpty() && fullScreenRequestCount == 0
+    }
+
+    private fun ensureActivityCallbacksRegistered(application: Application) {
+        if (activityCallbacksRegistered) return
+        application.registerActivityLifecycleCallbacks(activityCallbacks)
+        activityCallbacksRegistered = true
     }
 
     fun showFileAccessCancelInterstitial(activity: Activity, onClosed: () -> Unit = {}) {
@@ -348,6 +466,26 @@ object AdvertisePageMediator {
 
 
     private fun Activity.isUnavailable(): Boolean = isFinishing || isDestroyed
+
+    private fun Activity.isFullscreenAd(): Boolean = this is AdActivity ||
+        javaClass.name in setOf(
+            "com.google.android.gms.ads.AdActivity",
+            "com.applovin.adview.AppLovinFullscreenActivity",
+            "com.applovin.adview.AppLovinFullscreenImmersiveActivity",
+        )
+
+    private fun Intent?.isExplicitEntry(): Boolean {
+        this ?: return false
+        if (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
+        val source = getStringExtra("AppOpenFrom")?.trim()?.lowercase()
+        if (source in setOf("persistent", "app_push", "push", "fcm_push", "notification", "shortcut", "app_shortcuts")) {
+            return true
+        }
+        if (hasExtra("Route")) return true
+        if (action == Intent.ACTION_MAIN && hasCategory(Intent.CATEGORY_LAUNCHER)) return true
+        if (runCatching { NotificationRouteIntent.ensureActionId(this) }.getOrNull() != null) return true
+        return false
+    }
 }
 
 /** A request belongs to this host instance and completes only after its ad page returns. */

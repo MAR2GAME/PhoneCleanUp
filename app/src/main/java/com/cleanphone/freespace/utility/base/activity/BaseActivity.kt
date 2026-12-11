@@ -8,6 +8,7 @@ import com.cleanphone.freespace.utility.base.command.checkNotificationPermission
 import com.cleanphone.freespace.utility.base.command.hasStoragePermission
 import com.cleanphone.freespace.utility.utils.ActivityManagerUtils
 import com.cleanphone.freespace.utility.view.ProgressDialog
+import com.mar2sdk.impl.AppOpenAdManager
 
 
 open class BaseActivity : com.mar2sdk.impl.BaseActivity() {
@@ -34,10 +35,24 @@ open class BaseActivity : com.mar2sdk.impl.BaseActivity() {
     override fun onResume() {
         super.onResume()
         AdvertisePageMediator.updateForegroundHostState(this, isResumed = true)
+        AppOpenAdManager.updateHostState(
+            activity = this,
+            isResumed = true,
+            currentRoute = javaClass.name,
+            pageAllowsAd = this !is com.cleanphone.freespace.utility.ui.SplashActivity,
+            operationPending = AdvertisePageMediator.isForegroundAdOperationPending(),
+        )
     }
 
     override fun onPause() {
         AdvertisePageMediator.updateForegroundHostState(this, isResumed = false)
+        AppOpenAdManager.updateHostState(
+            activity = this,
+            isResumed = false,
+            currentRoute = javaClass.name,
+            pageAllowsAd = false,
+            operationPending = AdvertisePageMediator.isForegroundAdOperationPending(),
+        )
         super.onPause()
     }
 
