@@ -61,8 +61,7 @@ object AdvertisePageMediator {
     private var explicitReturnRequest: Job? = null
     private var fullScreenRequestCount = 0
     private var explicitReturnPending = false
-    private var explicitReturnPreviousHost: Activity? = null
-    private var explicitReturnWaitForNewHost = false
+    private var explicitReturnSplash: SplashActivity? = null
     private var explicitReturnGeneration = 0L
     private val fullscreenAdActivities = linkedSetOf<Activity>()
 
@@ -300,11 +299,13 @@ object AdvertisePageMediator {
      * is requested on the first resumed host page.
      */
     fun onExplicitEntry(activity: Activity, intent: Intent?): Boolean {
+        // A cold launcher or notification intent has no previously resumed host in this task.
+        val previousHost = foregroundHost?.get() ?: return false
+        if (previousHost.isUnavailable() || previousHost.taskId != activity.taskId) return false
         if (!intent.isExplicitEntry()) return false
         ensureActivityCallbacksRegistered(activity.application)
         explicitReturnGeneration++
-        explicitReturnPreviousHost = foregroundHost?.get()
-        explicitReturnWaitForNewHost = activity is SplashActivity && explicitReturnPreviousHost != null
+        explicitReturnSplash = activity as? SplashActivity
         explicitReturnPending = true
         explicitReturnRequest?.cancel()
         explicitReturnRequest = null
@@ -336,7 +337,7 @@ object AdvertisePageMediator {
         val eligible = foregroundHostResumed && activity !is SplashActivity &&
             lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true &&
             !activity.isUnavailable() && fullScreenRequestCount == 0 &&
-            (!explicitReturnWaitForNewHost || activity !== explicitReturnPreviousHost) &&
+            explicitReturnSplash?.isUnavailable() != false &&
             foregroundRequest?.isActive != true && explicitReturnRequest?.isActive != true
         if (explicitReturnPending) {
             if (!eligible || explicitReturnRequest?.isActive == true) return
@@ -362,8 +363,7 @@ object AdvertisePageMediator {
                 } finally {
                     if (explicitReturnGeneration == requestGeneration) {
                         explicitReturnPending = false
-                        explicitReturnWaitForNewHost = false
-                        explicitReturnPreviousHost = null
+                        explicitReturnSplash = null
                         explicitReturnRequest = null
                         AppOpenAdManager.completeOriginalOperation()
                     }
@@ -385,7 +385,7 @@ object AdvertisePageMediator {
         val lifecycle = (activity as? LifecycleOwner)?.lifecycle
         return foregroundHost?.get() === activity && foregroundHostResumed &&
             activity !is SplashActivity && !activity.isUnavailable() &&
-            (!explicitReturnWaitForNewHost || activity !== explicitReturnPreviousHost) &&
+            explicitReturnSplash?.isUnavailable() != false &&
             lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true &&
             !AppStatus.isShowingAd && fullscreenAdActivities.isEmpty() && fullScreenRequestCount == 0
     }
