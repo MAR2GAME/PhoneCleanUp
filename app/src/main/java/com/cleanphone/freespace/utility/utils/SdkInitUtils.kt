@@ -1,15 +1,12 @@
 package com.cleanphone.freespace.utility.utils
 
 import android.app.Application
-import android.util.Log
 import com.cleanphone.freespace.utility.BuildConfig
 import com.cleanphone.freespace.utility.R
 import com.cleanphone.freespace.utility.advertise.CommercialNotificationRouter
-import com.mar2sdk.core.AppMod
 import com.mar2sdk.core.Core
 import com.mar2sdk.core.ad.impl.admob.AdmobConfig
 import com.mar2sdk.core.ad.impl.admob.NativeAdConfig
-import com.mar2sdk.impl.AppOpenAdManager
 import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
@@ -19,19 +16,15 @@ object SdkInitUtils {
     private var initializationJob: CompletableJob? = null
     private var initialized = false
 
-    // Initialize lifecycle observers and platform SDKs before the first Activity.
-    fun initSDK(context: Application) {
+    // Called after Mar2Application has initialized the SDK.
+    fun configureHost(context: Application) {
         if (initializationJob != null) return
         val job = Job()
         initializationJob = job
         try {
-            Core.init(context, if (BuildConfig.DEBUG) AppMod.DEBUG else AppMod.RELEASE)
             applyAdUnitOverrides()
             CommercialNotificationRouter.install(context)
-            AppOpenAdManager.init(context)
             initialized = true
-        } catch (exception: Exception) {
-            Log.e("SdkInit", "Mar2SDK initialization failed", exception)
         } finally {
             job.complete()
         }

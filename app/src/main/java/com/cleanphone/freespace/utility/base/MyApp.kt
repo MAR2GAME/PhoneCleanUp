@@ -1,27 +1,26 @@
 package com.cleanphone.freespace.utility.base
 
-import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.Application
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
+import com.cleanphone.freespace.utility.BuildConfig
 import com.cleanphone.freespace.utility.utils.MyShortcutManager
 import com.cleanphone.freespace.utility.utils.SafeChecker
 import com.cleanphone.freespace.utility.utils.SdkInitUtils
-
+import com.mar2sdk.core.AppMod
+import com.mar2sdk.impl.Mar2Application
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 
-class MyApp : Application() {
+class MyApp : Mar2Application() {
+    override val appMod: AppMod = if (BuildConfig.DEBUG) AppMod.DEBUG else AppMod.RELEASE
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
@@ -35,9 +34,7 @@ class MyApp : Application() {
 //        }
     }
 
-    private var isInitialized = false
-    fun isInitialized(): Boolean = isInitialized
-    private var activityCount = 0
+    fun isInitialized(): Boolean = SdkInitUtils.isInitialized()
 
     companion object {
         @SuppressLint("StaticFieldLeak")
@@ -48,9 +45,13 @@ class MyApp : Application() {
 
 
     override fun onCreate() {
-        super.onCreate()
         _instance = this
-        SdkInitUtils.initSDK(this)
+        try {
+            super.onCreate()
+            SdkInitUtils.configureHost(this)
+        } catch (exception: Exception) {
+            Log.e("SdkInit", "Mar2SDK initialization failed", exception)
+        }
         initShortcutsSafe(this)
         launchSecurityChecks()
     }
