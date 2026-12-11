@@ -10,6 +10,7 @@
     <color name="theme_color">#00BC7D</color>
     <color name="junk_hint_color">#F5753A</color>
     <color name="title_color">#121212</color>
+    <color name="persistent_notification_label">#282E39</color>
     <color name="progress_color">#59D2A9</color>
     <color name="transparent_black">#80000000</color>
     <color name="hint_color">#999999</color>

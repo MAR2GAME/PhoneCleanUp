@@ -28,7 +28,7 @@
                     android:ellipsize="end"
                     android:text="@string/common_notification_action_1"
                     android:textSize="10sp"
-                    android:textColor="@color/notification_content"
+                    android:textColor="@color/persistent_notification_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"/>
         </LinearLayout>
@@ -55,7 +55,7 @@
                     android:ellipsize="end"
                     android:text="@string/common_notification_action_2"
                     android:textSize="10sp"
-                    android:textColor="@color/notification_content"
+                    android:textColor="@color/persistent_notification_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"/>
         </LinearLayout>
@@ -82,7 +82,7 @@
                     android:ellipsize="end"
                     android:text="@string/common_notification_action_3"
                     android:textSize="10sp"
-                    android:textColor="@color/notification_content"
+                    android:textColor="@color/persistent_notification_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"/>
         </LinearLayout>
@@ -109,7 +109,7 @@
                     android:ellipsize="end"
                     android:text="@string/common_notification_action_4"
                     android:textSize="10sp"
-                    android:textColor="@color/notification_content"
+                    android:textColor="@color/persistent_notification_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"/>
         </LinearLayout>
